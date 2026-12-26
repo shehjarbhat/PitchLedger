@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PitchLedger · League desk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f3eb;color:#123830;font:16px system-ui}header{background:#103931;color:#fff;padding:24px 6%;display:flex;align-items:center;justify-content:space-between}b{letter-spacing:-1px;font-size:23px}b span{color:#cdf47b}main{max-width:1100px;margin:5vh auto;padding:0 4%}section{padding:24px;background:white;border:1px solid #dfe5da;border-radius:16px;margin:20px 0;overflow:auto}h1{font-size:clamp(28px,5vw,48px);letter-spacing:-.05em;margin:0}h2{font-size:20px;margin-top:0}form,.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.bar{justify-content:space-between}label{flex:1;min-width:120px;font-size:14px}input,button{padding:12px;font:inherit;border:1px solid #bac9bf;border-radius:8px}input{width:100%;margin-top:6px}button{background:#153f35;color:white;cursor:pointer;font-weight:600}button:disabled{opacity:.55}header button,.bar button{color:#13382e;background:#cdf47b;border:0}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:12px 9px;border-bottom:1px solid #e6ebe2}th{font-size:13px;color:#49675b}td:first-child,th:first-child{text-align:left}td:last-child{font-weight:bold}tbody tr:first-child{background:#eff8dd}li{padding:12px 0;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #eee}ul{padding:0}li button{background:white;color:#973f32;font-size:13px}#msg{color:#924318}#gate{max-width:550px;margin:10vh auto}#gate p{line-height:1.55}small{color:#45645b}
+</style>
+<header><b>Pitch<span>Ledger</span></b><button id="lock" hidden>Lock dashboard</button></header>
+<main><p id="msg" role="status"></p>
+<section id="gate"><h1>League desk</h1><p>Use the key printed when you started the server.</p><form id="login"><label>Access key<input id="key" type="password" required></label><button>Unlock</button></form></section>
+<div id="desk" hidden><div class="bar"><h1>League standings</h1><button id="report">Download PDF</button></div>
+<section><table><thead><tr><th>Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr></thead><tbody id="rows"></tbody></table><p id="empty">Record your first match below to see the table.</p><small>Ranked by points, goal difference, goals scored, then club name.</small></section>
+<section><h2>Record a result</h2><form id="entry">
+<label>Home club<input name="home" maxlength="28" required></label><label>Home goals<input name="homeGoals" type="number" min="0" max="99" required></label>
+<label>Away club<input name="away" maxlength="28" required></label><label>Away goals<input name="awayGoals" type="number" min="0" max="99" required></label><button>Save match</button></form><p><small>Use English letters, numbers, spaces or . &amp; ' - in club names.</small></p></section>
+<section><h2>Results · newest first</h2><ul id="results"></ul></section></div></main>
+<script>
+const $=id=>document.getElementById(id);
+let token='';
+async function request(path,method='GET',body){
+ const res=await fetch(path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!res.ok)throw Error(await res.json());
+ return res;
+}
+function action(fn){return async e=>{
+ e.preventDefault();$('msg').textContent='';
+ const btn=e.submitter||e.currentTarget;btn.disabled=true;
+ try{await fn()}catch(err){$('msg').textContent=err.message}finally{btn.disabled=false}
+}}
+async function load(){
+ const league=await (await request('/league')).json();
+ $('gate').hidden=true;$('desk').hidden=$('lock').hidden=false;
+ $('rows').replaceChildren();$('results').replaceChildren();
+ $('empty').hidden=!!league.matches.length;$('report').disabled=!league.matches.length;
+ for(const row of league.standings){
+  const tr=$('rows').insertRow();
+  for(const k of ['team','played','wins','draws','losses','gf','ga','gd','points'])tr.insertCell().textContent=row[k];
+ }
+ for(const m of league.matches){
+  const item=document.createElement('li'),btn=document.createElement('button');
+  item.textContent=m.home+'  '+m.homeGoals+' – '+m.awayGoals+'  '+m.away;
+  btn.textContent='Remove';btn.onclick=action(async()=>{if(confirm('Remove this match and recalculate standings?')){await request('/matches/'+m.id,'DELETE');await load()}});
+  item.append(btn);$('results').append(item);
+ }
+}
+$('login').onsubmit=action(async()=>{token=$('key').value.trim();$('key').value='';await load()});
+$('lock').onclick=()=>location.reload();
+$('entry').onsubmit=action(async()=>{
+ const data=Object.fromEntries(new FormData($('entry')));
+ data.homeGoals=Number(data.homeGoals);data.awayGoals=Number(data.awayGoals);
+ await request('/matches','POST',data);$('entry').reset();await load();
+});
+$('report').onclick=action(async()=>{
+ const job=await (await request('/exports','POST')).json();$('msg').textContent='Preparing PDF…';
+ for(let i=0;i<60;i++){
+  const res=await request('/exports/'+job.id);
+  if(res.status===200){
+   const a=document.createElement('a');a.href=URL.createObjectURL(await res.blob());a.download='standings.pdf';a.click();
+   setTimeout(()=>URL.revokeObjectURL(a.href),3000);$('msg').textContent='PDF ready.';return;
+  }
+  await new Promise(resolve=>setTimeout(resolve,500));
+ }
+ throw Error('Report timed out. Please try again.');
+});
+</script></html>
