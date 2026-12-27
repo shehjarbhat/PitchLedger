@@ -22,13 +22,13 @@ async function request(path,method='GET',body){
 }
 function action(fn){return async e=>{
  e.preventDefault();$('msg').textContent='';
- const btn=e.submitter||e.currentTarget;btn.disabled=true;
+ const btn=e.submitter||e.currentTarget.querySelector('button')||e.currentTarget;btn.disabled=true;
  try{await fn()}catch(err){$('msg').textContent=err.message}finally{btn.disabled=false}
 }}
 async function load(){
  const league=await (await request('/league')).json();
  $('gate').hidden=true;$('desk').hidden=$('lock').hidden=false;
- $('rows').replaceChildren();$('results').replaceChildren();
+ $('rows').textContent='';$('results').textContent='';
  $('empty').hidden=!!league.matches.length;$('report').disabled=!league.matches.length;
  for(const row of league.standings){
   const tr=$('rows').insertRow();

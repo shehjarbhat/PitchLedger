@@ -36,4 +36,8 @@ Single operator, single local process, one league. Keep the server on loopback. 
 
 SQLite stores matches and report snapshots. A bounded in-process queue handles exports. Interrupted jobs are marked failed on the next launch. Successful exports trigger cleanup of older completed jobs outside the latest 25 entries.
 
-The integration test uses a temporary database and a real local HTTP server. It covers authorization, validation, ranking, database reads, report delivery, snapshot consistency and deletion. Browser interaction requires a separate manual check. AI assistance was used for implementation, tests and documentation.
+Run `python -m unittest -v` for the HTTP integration suite. It uses temporary databases and local servers. Tests cover access keys, invalid input, ranking ties, concurrent writes, deletion, restart recovery, report retention and multipage PDF exports. When Poppler's `pdftotext` is installed, the suite also verifies the order of every club in a 62-team report.
+
+For a separate browser check, try a wrong key, unlock the dashboard, enter the miniature season above, download the PDF, then cancel and confirm a removal. Check the updated rankings, open the saved PDF and lock the dashboard.
+
+AI assistance was used for implementation, tests and documentation.
