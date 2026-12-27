@@ -40,4 +40,4 @@ Run `python -m unittest -v` for the HTTP integration suite. It uses temporary da
 
 For a separate browser check, try a wrong key, unlock the dashboard, enter the miniature season above, download the PDF, then cancel and confirm a removal. Check the updated rankings, open the saved PDF and lock the dashboard.
 
-AI assistance was used for implementation, tests and documentation.
+A little AI assistance was used.
